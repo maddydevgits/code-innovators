@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Smart Trolley</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .camera-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        #video {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .scanner-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            border: 2px solid #3b82f6;
+            border-radius: 8px;
+            background: rgba(59, 130, 246, 0.1);
+        }
+        .scanner-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #3b82f6;
+            animation: scan 2s linear infinite;
+        }
+        @keyframes scan {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(200px); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-shopping-cart text-blue-600 text-2xl"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">Smart Trolley</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="cartBtn" class="bg-blue-500 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2">
+                        <i class="fas fa-shopping-cart"></i>
+                        <span id="cartCount">0</span>
+                    </button>
+                    <div class="relative">
+                        <button id="userMenuBtn" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                            <i class="fas fa-user-circle text-2xl"></i>
+                            <span id="userName">User</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
+                        <div id="userMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50">
+                            <a href="/orders" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">Orders</a>
+                            <hr class="my-2">
+                            <a href="#" id="logoutBtn" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">Logout</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Search and Filters -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex-1">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-search text-gray-400"></i>
+                        </div>
+                        <input type="text" id="searchInput" placeholder="Search products..."
+                               class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <select id="categoryFilter" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <option value="">All Categories</option>
+                        <option value="Fruits">Fruits</option>
+                        <option value="Vegetables">Vegetables</option>
+                        <option value="Dairy">Dairy</option>
+                        <option value="Meat">Meat</option>
+                        <option value="Bakery">Bakery</option>
+                        <option value="Grains">Grains</option>
+                        <option value="Nuts">Nuts</option>
+                    </select>
+                    <select id="sortBy" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <option value="name">Sort by Name</option>
+                        <option value="price-low">Price: Low to High</option>
+                        <option value="price-high">Price: High to Low</option>
+                        <option value="category">Sort by Category</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Products Grid -->
+        <div class="mb-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-800">Products</h2>
+                <div class="flex items-center space-x-4">
+                    <span id="productCount" class="text-gray-600">Loading...</span>
+                    <div class="flex items-center space-x-2">
+                        <button id="gridView" class="p-2 bg-blue-100 text-blue-600 rounded-lg">
+                            <i class="fas fa-th"></i>
+                        </button>
+                        <button id="listView" class="p-2 text-gray-400 hover:text-gray-600 rounded-lg">
+                            <i class="fas fa-list"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="productsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Products will be loaded here -->
+            </div>
+            
+            <div id="noProducts" class="hidden text-center py-12">
+                <i class="fas fa-search text-gray-400 text-6xl mb-4"></i>
+                <h3 class="text-xl font-semibold text-gray-600 mb-2">No products found</h3>
+                <p class="text-gray-500">Try adjusting your search or filter criteria</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- QR Scanner Modal -->
+    <div id="scannerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg p-6 max-w-md w-full">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold">Scan QR Code</h3>
+                    <button id="closeScanner" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="camera-container mb-4">
+                    <video id="video" autoplay muted></video>
+                    <div class="scanner-overlay">
+                        <div class="scanner-line"></div>
+                    </div>
+                </div>
+                
+                <div id="scannerStatus" class="text-center text-gray-600 mb-4">
+                    Position QR code within the frame
+                </div>
+                
+                <div class="flex justify-center space-x-4">
+                    <button id="startScan" class="bg-blue-500 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                        Start Scan
+                    </button>
+                    <button id="stopScan" class="bg-red-500 hover:bg-red-700 text-white px-4 py-2 rounded-lg hidden">
+                        Stop Scan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Modal -->
+    <div id="cartModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg p-6 max-w-2xl w-full max-h-96 overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold">Shopping Cart</h3>
+                    <button id="closeCart" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div id="cartItems" class="space-y-4">
+                    <!-- Cart items will be loaded here -->
+                </div>
+                
+                <div class="border-t pt-4 mt-4">
+                    <div class="flex justify-between items-center text-lg font-bold">
+                        <span>Total:</span>
+                        <span id="cartTotal">$0.00</span>
+                    </div>
+                    <div class="mt-4 flex space-x-4">
+                        <button id="viewCartBtn" class="flex-1 bg-blue-500 hover:bg-blue-700 text-white py-2 rounded-lg">
+                            View Full Cart
+                        </button>
+                        <button id="checkoutBtn" class="flex-1 bg-green-500 hover:bg-green-700 text-white py-2 rounded-lg">
+                            Pay Now
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentProductId = null;
+        let video = null;
+        let canvas = null;
+        let context = null;
+        let scanning = false;
+        let allProducts = [];
+        let filteredProducts = [];
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuth();
+            loadProducts();
+            loadCart();
+            setupEventListeners();
+        });
+
+        function checkAuth() {
+            const user = localStorage.getItem('user');
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            const userData = JSON.parse(user);
+            document.getElementById('userName').textContent = userData.firstName || 'User';
+        }
+
+        function setupEventListeners() {
+            // Search functionality
+            document.getElementById('searchInput').addEventListener('input', filterProducts);
+            document.getElementById('categoryFilter').addEventListener('change', filterProducts);
+            document.getElementById('sortBy').addEventListener('change', filterProducts);
+
+            // View toggle
+            document.getElementById('gridView').addEventListener('click', () => toggleView('grid'));
+            document.getElementById('listView').addEventListener('click', () => toggleView('list'));
+
+            // Cart button
+            document.getElementById('cartBtn').addEventListener('click', function() {
+                document.getElementById('cartModal').classList.remove('hidden');
+                loadCart();
+            });
+
+            // Close cart modal
+            document.getElementById('closeCart').addEventListener('click', function() {
+                document.getElementById('cartModal').classList.add('hidden');
+            });
+
+            // View full cart
+            document.getElementById('viewCartBtn').addEventListener('click', function() {
+                window.location.href = '/cart';
+            });
+
+            // Checkout button
+            document.getElementById('checkoutBtn').addEventListener('click', function() {
+                window.location.href = '/checkout';
+            });
+
+            // User menu
+            document.getElementById('userMenuBtn').addEventListener('click', function() {
+                const menu = document.getElementById('userMenu');
+                menu.classList.toggle('hidden');
+            });
+
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                localStorage.removeItem('user');
+                localStorage.removeItem('token');
+                window.location.href = '/';
+            });
+
+            // Scanner modal events
+            document.getElementById('closeScanner').addEventListener('click', function() {
+                closeScanner();
+            });
+
+            document.getElementById('startScan').addEventListener('click', function() {
+                startScanning();
+            });
+
+            document.getElementById('stopScan').addEventListener('click', function() {
+                stopScanning();
+            });
+        }
+
+        async function loadProducts() {
+            try {
+                const response = await fetch('/api/products');
+                allProducts = await response.json();
+                filteredProducts = [...allProducts];
+                displayProducts();
+                updateProductCount();
+            } catch (error) {
+                console.error('Error loading products:', error);
+            }
+        }
+
+        function filterProducts() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+            const sortBy = document.getElementById('sortBy').value;
+
+            filteredProducts = allProducts.filter(product => {
+                const matchesSearch = product.name.toLowerCase().includes(searchTerm) ||
+                                    product.description.toLowerCase().includes(searchTerm);
+                const matchesCategory = !category || product.category === category;
+                return matchesSearch && matchesCategory;
+            });
+
+            // Sort products
+            switch (sortBy) {
+                case 'price-low':
+                    filteredProducts.sort((a, b) => a.price - b.price);
+                    break;
+                case 'price-high':
+                    filteredProducts.sort((a, b) => b.price - a.price);
+                    break;
+                case 'category':
+                    filteredProducts.sort((a, b) => a.category.localeCompare(b.category));
+                    break;
+                default:
+                    filteredProducts.sort((a, b) => a.name.localeCompare(b.name));
+            }
+
+            displayProducts();
+            updateProductCount();
+        }
+
+        function displayProducts() {
+            const productsGrid = document.getElementById('productsGrid');
+            const noProducts = document.getElementById('noProducts');
+            
+            if (filteredProducts.length === 0) {
+                productsGrid.innerHTML = '';
+                noProducts.classList.remove('hidden');
+                return;
+            }
+            
+            noProducts.classList.add('hidden');
+            productsGrid.innerHTML = '';
+            
+            filteredProducts.forEach(product => {
+                const productCard = createProductCard(product);
+                productsGrid.appendChild(productCard);
+            });
+        }
+
+        function createProductCard(product) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow';
+            card.innerHTML = `
+                <div class="text-center">
+                    <div class="w-32 h-32 bg-gray-200 rounded-lg mx-auto mb-4 flex items-center justify-center overflow-hidden">
+                        <img src="/static/images/products/${product.name.toLowerCase().replace(/\s+/g, '-')}.jpg" 
+                             alt="${product.name}" 
+                             class="w-full h-full object-cover"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="w-full h-full bg-gray-200 flex items-center justify-center" style="display: none;">
+                            <span class="text-4xl">📦</span>
+                        </div>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">${product.name}</h3>
+                    <p class="text-gray-600 mb-2 text-sm">${product.description}</p>
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-sm text-gray-500">${product.category}</span>
+                        <span class="text-sm text-gray-500">Stock: ${product.stock}</span>
+                    </div>
+                    <p class="text-2xl font-bold text-green-600 mb-4">₹${product.price}</p>
+                    <button class="bg-blue-500 hover:bg-blue-700 text-white px-6 py-2 rounded-lg w-full add-to-cart-btn" 
+                            data-product-id="${product._id}" data-qr-code="${product.qr_code}">
+                        <i class="fas fa-qrcode mr-2"></i>Add to Trolley
+                    </button>
+                </div>
+            `;
+            
+            // Add event listener for add to cart button
+            card.querySelector('.add-to-cart-btn').addEventListener('click', function() {
+                currentProductId = this.dataset.productId;
+                document.getElementById('scannerModal').classList.remove('hidden');
+            });
+            
+            return card;
+        }
+
+        function updateProductCount() {
+            document.getElementById('productCount').textContent = 
+                `${filteredProducts.length} product${filteredProducts.length !== 1 ? 's' : ''}`;
+        }
+
+        function toggleView(view) {
+            const productsGrid = document.getElementById('productsGrid');
+            const gridBtn = document.getElementById('gridView');
+            const listBtn = document.getElementById('listView');
+            
+            if (view === 'grid') {
+                productsGrid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6';
+                gridBtn.className = 'p-2 bg-blue-100 text-blue-600 rounded-lg';
+                listBtn.className = 'p-2 text-gray-400 hover:text-gray-600 rounded-lg';
+            } else {
+                productsGrid.className = 'space-y-4';
+                gridBtn.className = 'p-2 text-gray-400 hover:text-gray-600 rounded-lg';
+                listBtn.className = 'p-2 bg-blue-100 text-blue-600 rounded-lg';
+            }
+        }
+
+        async function loadCart() {
+            try {
+                const response = await fetch('/api/cart');
+                const cart = await response.json();
+                
+                document.getElementById('cartCount').textContent = cart.item_count;
+                
+                const cartItems = document.getElementById('cartItems');
+                cartItems.innerHTML = '';
+                
+                if (cart.items.length === 0) {
+                    cartItems.innerHTML = '<p class="text-gray-500 text-center">Your cart is empty</p>';
+                    document.getElementById('cartTotal').textContent = '$0.00';
+                    return;
+                }
+                
+                cart.items.forEach(item => {
+                    const cartItem = document.createElement('div');
+                    cartItem.className = 'flex justify-between items-center p-4 border rounded-lg';
+                    cartItem.innerHTML = `
+                        <div>
+                            <h4 class="font-bold">${item.product_name}</h4>
+                            <p class="text-gray-600">₹${item.price} x ${item.quantity}</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="font-bold">₹${(item.price * item.quantity).toFixed(2)}</span>
+                            <button class="text-red-500 hover:text-red-700 remove-item-btn" data-product-id="${item.product_id}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                    
+                    cartItem.querySelector('.remove-item-btn').addEventListener('click', function() {
+                        removeFromCart(this.dataset.productId);
+                    });
+                    
+                    cartItems.appendChild(cartItem);
+                });
+                
+                document.getElementById('cartTotal').textContent = `₹${cart.total.toFixed(2)}`;
+            } catch (error) {
+                console.error('Error loading cart:', error);
+            }
+        }
+
+        async function addToCart(productId, qrCode) {
+            try {
+                const response = await fetch('/api/cart/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        product_id: productId,
+                        qr_code: qrCode
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert('Item added to cart successfully!');
+                    loadCart();
+                    closeScanner();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Error adding to cart:', error);
+                alert('Error adding item to cart');
+            }
+        }
+
+        async function removeFromCart(productId) {
+            try {
+                const response = await fetch('/api/cart/remove', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        product_id: productId
+                    })
+                });
+                
+                if (response.ok) {
+                    loadCart();
+                }
+            } catch (error) {
+                console.error('Error removing from cart:', error);
+            }
+        }
+
+        function closeScanner() {
+            document.getElementById('scannerModal').classList.add('hidden');
+            stopScanning();
+        }
+
+        async function startScanning() {
+            try {
+                video = document.getElementById('video');
+                canvas = document.createElement('canvas');
+                context = canvas.getContext('2d');
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                
+                video.srcObject = stream;
+                video.play();
+                
+                scanning = true;
+                document.getElementById('startScan').classList.add('hidden');
+                document.getElementById('stopScan').classList.remove('hidden');
+                document.getElementById('scannerStatus').textContent = 'Scanning...';
+                
+                scanQRCode();
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                alert('Error accessing camera. Please ensure camera permissions are granted.');
+            }
+        }
+
+        function stopScanning() {
+            scanning = false;
+            if (video && video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            document.getElementById('startScan').classList.remove('hidden');
+            document.getElementById('stopScan').classList.add('hidden');
+            document.getElementById('scannerStatus').textContent = 'Position QR code within the frame';
+        }
+
+        function scanQRCode() {
+            if (!scanning) return;
+            
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.height = video.videoHeight;
+                canvas.width = video.videoWidth;
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+                
+                if (code) {
+                    const scannedQRCode = code.data;
+                    document.getElementById('scannerStatus').textContent = `QR Code detected: ${scannedQRCode}`;
+                    
+                    // Add to cart with scanned QR code
+                    addToCart(currentProductId, scannedQRCode);
+                    return;
+                }
+            }
+            
+            requestAnimationFrame(scanQRCode);
+        }
+    </script>
+</body>
+</html>

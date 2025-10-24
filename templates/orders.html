@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order History - Smart Trolley</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-shopping-cart text-blue-600 text-2xl"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">Smart Trolley</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="/dashboard" class="text-gray-600 hover:text-gray-800 flex items-center">
+                        <i class="fas fa-arrow-left mr-2"></i>
+                        Back to Dashboard
+                    </a>
+                    <div class="relative">
+                        <button id="userMenuBtn" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                            <i class="fas fa-user-circle text-2xl"></i>
+                            <span id="userName">User</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
+                        <div id="userMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50">
+                            <a href="/orders" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">Orders</a>
+                            <hr class="my-2">
+                            <a href="#" id="logoutBtn" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">Logout</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Order History</h1>
+            <p class="text-gray-600">View all your past orders and their details</p>
+        </div>
+
+        <!-- Orders List -->
+        <div class="bg-white rounded-lg shadow-md">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800">Your Orders</h2>
+                    <div class="flex items-center space-x-4">
+                        <select id="statusFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="">All Orders</option>
+                            <option value="completed">Completed</option>
+                            <option value="pending">Pending</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                        <button id="refreshOrders" class="bg-blue-500 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-refresh mr-2"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="ordersList" class="space-y-4">
+                    <!-- Orders will be loaded here -->
+                </div>
+                
+                <div id="noOrders" class="hidden text-center py-12">
+                    <i class="fas fa-receipt text-gray-400 text-6xl mb-4"></i>
+                    <h3 class="text-xl font-semibold text-gray-600 mb-2">No orders found</h3>
+                    <p class="text-gray-500 mb-6">You haven't placed any orders yet</p>
+                    <a href="/dashboard" class="bg-blue-500 hover:bg-blue-700 text-white px-6 py-3 rounded-lg">
+                        Start Shopping
+                    </a>
+                </div>
+                
+                <div id="loadingOrders" class="text-center py-12">
+                    <i class="fas fa-spinner fa-spin text-blue-600 text-4xl mb-4"></i>
+                    <p class="text-gray-600">Loading your orders...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Order Details Modal -->
+    <div id="orderModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg p-6 max-w-4xl w-full max-h-96 overflow-y-auto">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">Order Details</h3>
+                    <button id="closeOrderModal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div id="orderDetails" class="space-y-6">
+                    <!-- Order details will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let orders = [];
+        let user = null;
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Orders page loaded');
+            checkAuth();
+            loadOrders();
+            setupEventListeners();
+        });
+
+        function checkAuth() {
+            const userData = localStorage.getItem('user');
+            if (!userData) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            user = JSON.parse(userData);
+            document.getElementById('userName').textContent = user.firstName || 'User';
+        }
+
+        function setupEventListeners() {
+            // User menu
+            document.getElementById('userMenuBtn').addEventListener('click', function() {
+                const menu = document.getElementById('userMenu');
+                menu.classList.toggle('hidden');
+            });
+
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                localStorage.removeItem('user');
+                localStorage.removeItem('token');
+                window.location.href = '/';
+            });
+
+            // Refresh orders
+            document.getElementById('refreshOrders').addEventListener('click', function() {
+                loadOrders();
+            });
+
+            // Status filter
+            document.getElementById('statusFilter').addEventListener('change', function() {
+                filterOrders();
+            });
+
+            // Close order modal
+            document.getElementById('closeOrderModal').addEventListener('click', function() {
+                document.getElementById('orderModal').classList.add('hidden');
+            });
+        }
+
+        async function loadOrders() {
+            try {
+                document.getElementById('loadingOrders').classList.remove('hidden');
+                document.getElementById('noOrders').classList.add('hidden');
+                
+                console.log('Loading orders...');
+                const response = await fetch('/api/orders');
+                const result = await response.json();
+                console.log('Orders loaded:', result);
+                
+                orders = result.orders || [];
+                displayOrders();
+                
+                if (orders.length === 0) {
+                    document.getElementById('loadingOrders').classList.add('hidden');
+                    document.getElementById('noOrders').classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Error loading orders:', error);
+                document.getElementById('loadingOrders').classList.add('hidden');
+                document.getElementById('noOrders').classList.remove('hidden');
+            }
+        }
+
+        function displayOrders() {
+            const ordersList = document.getElementById('ordersList');
+            const loadingOrders = document.getElementById('loadingOrders');
+            const noOrders = document.getElementById('noOrders');
+            
+            loadingOrders.classList.add('hidden');
+            
+            if (orders.length === 0) {
+                noOrders.classList.remove('hidden');
+                return;
+            }
+            
+            noOrders.classList.add('hidden');
+            ordersList.innerHTML = '';
+            
+            orders.forEach(order => {
+                const orderElement = createOrderElement(order);
+                ordersList.appendChild(orderElement);
+            });
+        }
+
+        function createOrderElement(order) {
+            const orderDiv = document.createElement('div');
+            orderDiv.className = 'border rounded-lg p-6 hover:shadow-md transition-shadow';
+            
+            const orderDate = new Date(order.created_at).toLocaleDateString();
+            const orderTime = new Date(order.created_at).toLocaleTimeString();
+            
+            orderDiv.innerHTML = `
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-800">Order #${order._id.slice(-8)}</h3>
+                        <p class="text-sm text-gray-600">${orderDate} at ${orderTime}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xl font-bold text-green-600">₹${order.total.toFixed(2)}</p>
+                        <span class="px-3 py-1 bg-green-100 text-green-800 text-sm rounded-full">${order.status}</span>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <h4 class="font-medium text-gray-700 mb-2">Items (${order.items.length})</h4>
+                    <div class="space-y-2">
+                        ${order.items.slice(0, 3).map(item => `
+                            <div class="flex justify-between items-center text-sm">
+                                <span>${item.product_name} x ${item.quantity}</span>
+                                <span>₹${(item.price * item.quantity).toFixed(2)}</span>
+                            </div>
+                        `).join('')}
+                        ${order.items.length > 3 ? `<p class="text-sm text-gray-500">+${order.items.length - 3} more items</p>` : ''}
+                    </div>
+                </div>
+                
+                <div class="flex justify-between items-center">
+                    <button class="view-order-btn text-blue-600 hover:text-blue-800 font-medium" data-order-id="${order._id}">
+                        <i class="fas fa-eye mr-1"></i>View Details
+                    </button>
+                    <div class="flex space-x-2">
+                        <button class="text-gray-600 hover:text-gray-800">
+                            <i class="fas fa-download"></i>
+                        </button>
+                        <button class="text-gray-600 hover:text-gray-800">
+                            <i class="fas fa-share"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // Add event listener for view details
+            orderDiv.querySelector('.view-order-btn').addEventListener('click', function() {
+                viewOrderDetails(this.dataset.orderId);
+            });
+            
+            return orderDiv;
+        }
+
+        function filterOrders() {
+            const statusFilter = document.getElementById('statusFilter').value;
+            let filteredOrders = orders;
+            
+            if (statusFilter) {
+                filteredOrders = orders.filter(order => order.status === statusFilter);
+            }
+            
+            const ordersList = document.getElementById('ordersList');
+            ordersList.innerHTML = '';
+            
+            if (filteredOrders.length === 0) {
+                ordersList.innerHTML = '<div class="text-center py-8 text-gray-500">No orders found for the selected filter</div>';
+                return;
+            }
+            
+            filteredOrders.forEach(order => {
+                const orderElement = createOrderElement(order);
+                ordersList.appendChild(orderElement);
+            });
+        }
+
+        function viewOrderDetails(orderId) {
+            const order = orders.find(o => o._id === orderId);
+            if (!order) return;
+            
+            const orderDetails = document.getElementById('orderDetails');
+            const orderDate = new Date(order.created_at).toLocaleDateString();
+            const orderTime = new Date(order.created_at).toLocaleTimeString();
+            
+            orderDetails.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold text-gray-700 mb-2">Order Information</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Order ID:</span>
+                                <span class="font-medium">#${order._id.slice(-8)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Date:</span>
+                                <span class="font-medium">${orderDate}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Time:</span>
+                                <span class="font-medium">${orderTime}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Status:</span>
+                                <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">${order.status}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold text-gray-700 mb-2">Payment Summary</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Subtotal:</span>
+                                <span class="font-medium">₹${(order.total / 1.085).toFixed(2)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Tax (8.5%):</span>
+                                <span class="font-medium">₹${(order.total * 0.085 / 1.085).toFixed(2)}</span>
+                            </div>
+                            <div class="flex justify-between border-t pt-2">
+                                <span class="text-gray-600 font-semibold">Total:</span>
+                                <span class="font-bold text-lg">₹${order.total.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-gray-700 mb-4">Order Items</h4>
+                    <div class="space-y-3">
+                        ${order.items.map(item => `
+                            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+                                        <span class="text-lg">📦</span>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-medium">${item.product_name}</h5>
+                                        <p class="text-sm text-gray-600">Quantity: ${item.quantity}</p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="font-medium">₹${item.price.toFixed(2)} each</p>
+                                    <p class="text-sm text-gray-600">Total: ₹${(item.price * item.quantity).toFixed(2)}</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('orderModal').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
